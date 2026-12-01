@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Расходы</h1>
+{% if user.role == 'admin' %}
+<details class="add-form"><summary>＋ Добавить расход</summary>
+<form method="post">
+  <label>Дата <input type="date" name="expense_date" required></label>
+  <label>Категория
+    <select name="category">
+      {% for c in ['материалы', 'инструмент', 'транспорт', 'аренда', 'прочее'] %}
+      <option value="{{ c }}">{{ c }}</option>{% endfor %}</select></label>
+  <label>Бригада
+    <select name="brigade_id"><option value="">— общая —</option>
+      {% for b in brigades %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></label>
+  <label>Описание <input name="description"></label>
+  <label>Сумма, ₽ <input type="number" step="0.01" name="amount" required></label>
+  <button class="btn">Сохранить</button>
+</form>
+</details>
+{% endif %}
+<form class="filter" method="get">
+  <input type="date" name="start" value="{{ start or '' }}">
+  <input type="date" name="end" value="{{ end or '' }}">
+  <button class="btn small">Фильтр</button>
+</form>
+<table>
+  <tr><th>Дата</th><th>Категория</th><th>Бригада</th><th>Описание</th><th>Сумма, ₽</th>{% if user.role == 'admin' %}<th></th>{% endif %}</tr>
+  {% for r in rows %}
+  <tr><td>{{ r.expense_date }}</td><td>{{ r.category }}</td><td>{{ r.brigade_name or 'общий' }}</td>
+      <td>{{ r.description }}</td><td>{{ r.amount|money }}</td>
+      {% if user.role == 'admin' %}
+      <td><form method="post" action="{{ url_for('main.expenses_delete', record_id=r.id) }}"><button class="btn small danger">✕</button></form></td>
+      {% endif %}
+  </tr>
+  {% else %}<tr><td colspan="6">Записей нет</td></tr>{% endfor %}
+</table>
+{% endblock %}

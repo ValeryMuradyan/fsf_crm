@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Отчёты</h1>
+<form class="filter" method="get">
+  <input type="date" name="start" value="{{ start or '' }}">
+  <input type="date" name="end" value="{{ end or '' }}">
+  <button class="btn small">Фильтр</button>
+</form>
+<div class="cards">
+  <div class="card"><div class="num">{{ totals.incomes|money }} ₽</div><div class="cap">Приход</div></div>
+  <div class="card"><div class="num">{{ totals.expenses|money }} ₽</div><div class="cap">Расход</div></div>
+  <div class="card"><div class="num {{ 'neg' if totals.net_cash < 0 else 'pos' }}">{{ totals.net_cash|money }} ₽</div><div class="cap">Денежный остаток</div></div>
+  <div class="card"><div class="num">{{ totals.works|money }} ₽</div><div class="cap">Выполнено работ</div></div>
+  <div class="card"><div class="num">{{ totals.payments|money }} ₽</div><div class="cap">Выплачено</div></div>
+  <div class="card"><div class="num">{{ totals.wage_debt|money }} ₽</div><div class="cap">Долг по зарплатам</div></div>
+</div>
+
+<h2>По бригадам</h2>
+<table>
+  <tr><th>Бригада</th><th>Выполнено, ₽</th></tr>
+  {% for b in by_brigade %}<tr><td>{{ b.name }}</td><td>{{ b.works_total|money }}</td></tr>{% endfor %}
+</table>
+
+<h2>По видам работ</h2>
+<table>
+  <tr><th>Вид работы</th><th>Объём</th><th>Сумма, ₽</th></tr>
+  {% for w in by_work_type %}
+  <tr><td>{{ w.name }}</td><td>{{ w.qty }} {{ w.unit }}</td><td>{{ w.total|money }}</td></tr>
+  {% else %}<tr><td colspan="3">Данных нет</td></tr>{% endfor %}
+</table>
+{% endblock %}

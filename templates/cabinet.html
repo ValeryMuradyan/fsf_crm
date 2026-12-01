@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Личный кабинет</h1>
+{% if summary %}
+<div class="cards">
+  <div class="card"><div class="num">{{ summary.accrued|money }} ₽</div><div class="cap">Начислено</div></div>
+  <div class="card"><div class="num">{{ summary.paid|money }} ₽</div><div class="cap">Выплачено</div></div>
+  <div class="card"><div class="num">{{ summary.balance|money }} ₽</div><div class="cap">К выплате</div></div>
+</div>
+{% endif %}
+<h2>Мои работы</h2>
+<table>
+  <tr><th>Дата</th><th>Объект</th><th>Вид работы</th><th>Объём</th><th>Сумма, ₽</th></tr>
+  {% for w in works %}
+  <tr><td>{{ w.work_date }}</td><td>{{ w.object_name }}</td><td>{{ w.work_name }}</td>
+      <td>{{ w.quantity }} {{ w.unit }}</td><td>{{ w.amount|money }}</td></tr>
+  {% else %}<tr><td colspan="5">Записей нет</td></tr>{% endfor %}
+</table>
+<h2>Мои выплаты</h2>
+<table>
+  <tr><th>Дата</th><th>Сумма, ₽</th><th>Примечание</th></tr>
+  {% for r in payments %}
+  <tr><td>{{ r.pay_date }}</td><td>{{ r.amount|money }}</td><td>{{ r.note }}</td></tr>
+  {% else %}<tr><td colspan="3">Записей нет</td></tr>{% endfor %}
+</table>
+{% endblock %}

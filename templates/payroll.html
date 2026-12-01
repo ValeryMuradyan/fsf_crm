@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Зарплаты</h1>
+<form class="filter" method="get">
+  <input type="date" name="start" value="{{ start or '' }}">
+  <input type="date" name="end" value="{{ end or '' }}">
+  <button class="btn small">Фильтр</button>
+</form>
+<table>
+  <tr><th>Сотрудник</th><th>Бригада</th><th>Должность</th><th>Начислено, ₽</th><th>Выплачено, ₽</th><th>Остаток, ₽</th></tr>
+  {% for r in rows %}
+  <tr><td>{{ r.employee.full_name }}</td><td>{{ r.employee.brigade_name }}</td><td>{{ r.employee.position }}</td>
+      <td>{{ r.accrued|money }}</td><td>{{ r.paid|money }}</td>
+      <td class="{{ 'neg' if r.balance > 0 else '' }}">{{ r.balance|money }}</td></tr>
+  {% else %}<tr><td colspan="6">Сотрудников нет</td></tr>{% endfor %}
+</table>
+{% endblock %}

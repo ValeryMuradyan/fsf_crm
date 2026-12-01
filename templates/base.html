@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Учёт фасадных работ</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {% if user %}
+  <nav>
+    <div class="brand">Учёт фасадных работ</div>
+    <div class="links">
+      <a href="{{ url_for('main.overview') }}">Обзор</a>
+      {% if user.role == 'admin' %}
+        <a href="{{ url_for('main.works') }}">Работы</a>
+        <a href="{{ url_for('main.incomes') }}">Приход</a>
+        <a href="{{ url_for('main.expenses') }}">Расход</a>
+        <a href="{{ url_for('main.payments') }}">Выплаты</a>
+        <a href="{{ url_for('main.payroll') }}">Зарплаты</a>
+        <a href="{{ url_for('main.reports_view') }}">Отчёты</a>
+        <a href="{{ url_for('main.catalogs') }}">Справочники</a>
+      {% else %}
+        <a href="{{ url_for('main.cabinet') }}">Мой кабинет</a>
+      {% endif %}
+    </div>
+    <div class="who">
+      <span>{{ user.full_name }}</span>
+      <a class="btn small" href="{{ url_for('main.logout') }}">Выйти</a>
+    </div>
+  </nav>
+  {% endif %}
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
