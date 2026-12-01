@@ -1,125 +1,209 @@
-"""Журналы: работы, приходы, расходы, выплаты."""
-from db.database import get_connection
+"""Журналы: работы, приходы, расходы, выплаты (SQLAlchemy, фаза 1а.3).
+
+Сигнатуры и формат возврата сохранены (ключи как у старых SELECT) —
+роуты и шаблоны не меняются. Отличия от фазы 0:
+- объект определяется по имени в справочнике objects (создаётся при
+  необходимости; пустое имя -> объект "Без объекта");
+- расценка берётся из object_work_items бригадная (Д3), при отсутствии —
+  из work_types.default_rate (наследие фазы 0);
+- записи работ от администратора сразу получают status="confirmed":
+  в фазе 0 подтверждения не существовало, поведение сохранено. В 1б
+  появится роль ПТО и очередь подтверждений.
+"""
+from datetime import date
+
+from models import db
+import models.core as m
+
+NO_OBJECT_NAME = "Без объекта"
+
+
+def _to_date(value):
+    if value in (None, ""):
+        return None
+    if isinstance(value, date):
+        return value
+    return date.fromisoformat(str(value))
+
+
+def _object_by_name(name, create=True):
+    name = (name or "").strip()
+    if not name:
+        return None
+    obj = m.ConstructionObject.query.filter_by(name=name).first()
+    if obj is None and create:
+        obj = m.ConstructionObject(name=name)
+        db.session.add(obj)
+        db.session.flush()
+    return obj
+
+
+def _ensure_work_item(obj, wt):
+    item = m.ObjectWorkItem.query.filter_by(object_id=obj.id, work_type_id=wt.id).first()
+    if item is None:
+        item = m.ObjectWorkItem(object_id=obj.id, work_type_id=wt.id,
+                                unit=wt.unit or "м2",
+                                contract_rate=wt.default_rate or 0,
+                                brigade_rate=wt.default_rate or 0)
+        db.session.add(item)
+        db.session.flush()
+    return item
+
+
+def _work_dict(w, bmap, emap, omap, wtmap):
+    wt = wtmap.get(w.work_type_id)
+    return {
+        "id": w.id,
+        "work_date": w.work_date.isoformat(),
+        "brigade_id": w.brigade_id,
+        "employee_id": w.employee_id,
+        "work_type_id": w.work_type_id,
+        "quantity": w.quantity,
+        "amount": w.amount,
+        "status": w.status,
+        "object_name": omap.get(w.object_id, ""),
+        "notes": w.notes or "",
+        "work_name": wt["name"] if wt else "",
+        "unit": wt["unit"] if wt else "",
+        "brigade_name": bmap.get(w.brigade_id, ""),
+        "employee_name": emap.get(w.employee_id, "") if w.employee_id else "",
+    }
 
 
 def list_works(start=None, end=None, brigade_id=None, employee_id=None):
-    conn = get_connection()
-    sql = ("SELECT w.*, wt.name AS work_name, wt.unit, b.name AS brigade_name, "
-           "e.full_name AS employee_name "
-           "FROM works w "
-           "JOIN work_types wt ON wt.id = w.work_type_id "
-           "JOIN brigades b ON b.id = w.brigade_id "
-           "LEFT JOIN employees e ON e.id = w.employee_id WHERE 1=1")
-    params = []
+    q = m.WorkLog.query
     if start:
-        sql += " AND w.work_date >= ?"; params.append(start)
+        q = q.filter(m.WorkLog.work_date >= _to_date(start))
     if end:
-        sql += " AND w.work_date <= ?"; params.append(end)
+        q = q.filter(m.WorkLog.work_date <= _to_date(end))
     if brigade_id:
-        sql += " AND w.brigade_id = ?"; params.append(brigade_id)
+        q = q.filter_by(brigade_id=brigade_id)
     if employee_id:
-        sql += " AND w.employee_id = ?"; params.append(employee_id)
-    rows = conn.execute(sql + " ORDER BY w.work_date DESC, w.id DESC", params).fetchall()
-    conn.close()
-    return rows
+        q = q.filter_by(employee_id=employee_id)
+    rows = q.order_by(m.WorkLog.work_date.desc(), m.WorkLog.id.desc()).all()
+    bmap = {b.id: b.name for b in m.Brigade.query.all()}
+    emap = {e.id: e.full_name for e in m.Employee.query.all()}
+    omap = {o.id: o.name for o in m.ConstructionObject.query.all()}
+    wtmap = {w.id: {"name": w.name, "unit": w.unit or "м2"} for w in m.WorkType.query.all()}
+    return [_work_dict(w, bmap, emap, omap, wtmap) for w in rows]
 
 
-def add_work(work_date, brigade_id, employee_id, work_type_id, quantity, object_name="", notes=""):
-    conn = get_connection()
-    price = conn.execute("SELECT price FROM work_types WHERE id = ?", (work_type_id,)).fetchone()
-    if price is None:
-        conn.close()
+def add_work(work_date, brigade_id, employee_id, work_type_id, quantity,
+             object_name="", notes=""):
+    wt = db.session.get(m.WorkType, work_type_id)
+    if wt is None:
         raise ValueError("Вид работы не найден")
-    amount = round(quantity * price["price"], 2)
-    conn.execute(
-        "INSERT INTO works(work_date, brigade_id, employee_id, work_type_id, quantity, amount, object_name, notes) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        (work_date, brigade_id, employee_id, work_type_id, quantity, amount, object_name.strip(), notes.strip()))
-    conn.commit()
-    conn.close()
+    obj = _object_by_name(object_name) or _object_by_name(NO_OBJECT_NAME)
+    item = _ensure_work_item(obj, wt)
+    price = item.brigade_rate or wt.default_rate or 0
+    log = m.WorkLog(
+        work_date=_to_date(work_date), object_id=obj.id, work_type_id=wt.id,
+        work_item_id=item.id, brigade_id=brigade_id, employee_id=employee_id,
+        quantity=float(quantity), amount=round(float(quantity) * price, 2),
+        status="confirmed", notes=(notes or "").strip())
+    db.session.add(log)
+    db.session.commit()
+    return log.id
 
 
 def list_incomes(start=None, end=None):
-    conn = get_connection()
-    sql, params = "SELECT * FROM incomes WHERE 1=1", []
+    q = m.IncomeItem.query
     if start:
-        sql += " AND income_date >= ?"; params.append(start)
+        q = q.filter(m.IncomeItem.income_date >= _to_date(start))
     if end:
-        sql += " AND income_date <= ?"; params.append(end)
-    rows = conn.execute(sql + " ORDER BY income_date DESC, id DESC", params).fetchall()
-    conn.close()
-    return rows
+        q = q.filter(m.IncomeItem.income_date <= _to_date(end))
+    omap = {o.id: o.name for o in m.ConstructionObject.query.all()}
+    return [{
+        "id": i.id,
+        "income_date": i.income_date.isoformat(),
+        "object_name": omap.get(i.object_id, ""),
+        "source": i.basis or "заказчик",
+        "amount": i.amount,
+        "notes": i.notes or "",
+    } for i in q.order_by(m.IncomeItem.income_date.desc(), m.IncomeItem.id.desc()).all()]
 
 
 def add_income(income_date, object_name, source, amount, notes=""):
-    conn = get_connection()
-    conn.execute("INSERT INTO incomes(income_date, object_name, source, amount, notes) VALUES (?, ?, ?, ?, ?)",
-                 (income_date, object_name.strip(), source.strip(), float(amount), notes.strip()))
-    conn.commit()
-    conn.close()
+    obj = _object_by_name(object_name)
+    db.session.add(m.IncomeItem(
+        income_date=_to_date(income_date), object_id=obj.id if obj else None,
+        basis=(source or "").strip(), amount=float(amount), notes=(notes or "").strip()))
+    db.session.commit()
 
 
 def list_expenses(start=None, end=None, brigade_id=None):
-    conn = get_connection()
-    sql = ("SELECT x.*, b.name AS brigade_name FROM expenses x "
-           "LEFT JOIN brigades b ON b.id = x.brigade_id WHERE 1=1")
-    params = []
+    q = m.ExpenseItem.query
     if start:
-        sql += " AND x.expense_date >= ?"; params.append(start)
+        q = q.filter(m.ExpenseItem.expense_date >= _to_date(start))
     if end:
-        sql += " AND x.expense_date <= ?"; params.append(end)
+        q = q.filter(m.ExpenseItem.expense_date <= _to_date(end))
     if brigade_id:
-        sql += " AND x.brigade_id = ?"; params.append(brigade_id)
-    rows = conn.execute(sql + " ORDER BY x.expense_date DESC, x.id DESC", params).fetchall()
-    conn.close()
-    return rows
+        q = q.filter_by(brigade_id=brigade_id)
+    rows = q.order_by(m.ExpenseItem.expense_date.desc(), m.ExpenseItem.id.desc()).all()
+    bmap = {b.id: b.name for b in m.Brigade.query.all()}
+    return [{
+        "id": x.id,
+        "expense_date": x.expense_date.isoformat(),
+        "category": x.category or "",
+        "brigade_id": x.brigade_id,
+        "brigade_name": bmap.get(x.brigade_id, ""),
+        "description": x.description or "",
+        "amount": x.amount,
+    } for x in rows]
 
 
 def add_expense(expense_date, category, brigade_id, description, amount):
-    conn = get_connection()
-    conn.execute("INSERT INTO expenses(expense_date, category, brigade_id, description, amount) "
-                 "VALUES (?, ?, ?, ?, ?)",
-                 (expense_date, category.strip(), brigade_id or None, description.strip(), float(amount)))
-    conn.commit()
-    conn.close()
+    db.session.add(m.ExpenseItem(
+        expense_date=_to_date(expense_date), category=(category or "материалы").strip(),
+        brigade_id=brigade_id, description=(description or "").strip(),
+        amount=float(amount)))
+    db.session.commit()
 
 
 def list_payments(start=None, end=None, employee_id=None):
-    conn = get_connection()
-    sql = ("SELECT p.*, e.full_name AS employee_name FROM payments p "
-           "JOIN employees e ON e.id = p.employee_id WHERE 1=1")
-    params = []
+    q = m.Payment.query
     if start:
-        sql += " AND p.pay_date >= ?"; params.append(start)
+        q = q.filter(m.Payment.pay_date >= _to_date(start))
     if end:
-        sql += " AND p.pay_date <= ?"; params.append(end)
+        q = q.filter(m.Payment.pay_date <= _to_date(end))
     if employee_id:
-        sql += " AND p.employee_id = ?"; params.append(employee_id)
-    rows = conn.execute(sql + " ORDER BY p.pay_date DESC, p.id DESC", params).fetchall()
-    conn.close()
-    return rows
+        q = q.filter_by(employee_id=employee_id)
+    rows = q.order_by(m.Payment.pay_date.desc(), m.Payment.id.desc()).all()
+    emap = {e.id: e.full_name for e in m.Employee.query.all()}
+    return [{
+        "id": p.id,
+        "pay_date": p.pay_date.isoformat(),
+        "employee_id": p.employee_id,
+        "employee_name": emap.get(p.employee_id, ""),
+        "amount": p.amount,
+        "note": p.notes or "",
+    } for p in rows]
 
 
 def add_payment(pay_date, employee_id, amount, note=""):
     """Выплата. Защита от дубля: одинаковая выплата (сотрудник, дата, сумма,
     примечание) не записывается второй раз."""
-    conn = get_connection()
-    dup = conn.execute(
-        "SELECT id FROM payments WHERE employee_id = ? AND pay_date = ? AND amount = ? AND note = ?",
-        (employee_id, pay_date, float(amount), note.strip())).fetchone()
+    note = (note or "").strip()
+    pay_date_d = _to_date(pay_date)
+    dup = m.Payment.query.filter_by(employee_id=employee_id, pay_date=pay_date_d,
+                                    amount=float(amount), notes=note).first()
     if dup:
-        conn.close()
-        return dup["id"]
-    cur = conn.execute("INSERT INTO payments(pay_date, employee_id, amount, note) VALUES (?, ?, ?, ?)",
-                       (pay_date, employee_id, float(amount), note.strip()))
-    conn.commit()
-    conn.close()
-    return cur.lastrowid
+        return dup.id
+    pay_type = "advance" if "аванс" in note.lower() else "other"
+    p = m.Payment(pay_date=pay_date_d, employee_id=employee_id, amount=float(amount),
+                  pay_type=pay_type, notes=note)
+    db.session.add(p)
+    db.session.commit()
+    return p.id
+
+
+_DELETE_MODELS = {"works": m.WorkLog, "incomes": m.IncomeItem,
+                  "expenses": m.ExpenseItem, "payments": m.Payment}
 
 
 def delete_record(table, record_id):
-    assert table in ("works", "incomes", "expenses", "payments")
-    conn = get_connection()
-    conn.execute("DELETE FROM " + table + " WHERE id = ?", (record_id,))
-    conn.commit()
-    conn.close()
+    assert table in _DELETE_MODELS
+    row = db.session.get(_DELETE_MODELS[table], record_id)
+    if row is not None:
+        db.session.delete(row)
+        db.session.commit()

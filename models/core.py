@@ -98,6 +98,7 @@ class WorkType(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(128), unique=True, nullable=False)
     unit = db.Column(db.String(16), default="м2")  # единица по умолчанию (Д4)
+    default_rate = db.Column(db.Float, default=0)  # расценка по умолчанию (наследие фазы 0; Д3)
     is_active = db.Column(db.Boolean, default=True)
 
 
@@ -184,6 +185,7 @@ class ExpenseItem(db.Model):
     description = db.Column(db.Text, default="")
     amount = db.Column(db.Float, nullable=False)
     nomenclature_id = db.Column(db.Integer, db.ForeignKey("nomenclature.id"))
+    brigade_id = db.Column(db.Integer, db.ForeignKey("brigades.id"))  # совместимость фазы 1а; в фазе 2 расход привяжется к объекту
     notes = db.Column(db.Text, default="")
 
 

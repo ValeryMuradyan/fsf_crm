@@ -1,10 +1,36 @@
-"""Авторизация и проверка ролей."""
+"""Авторизация и проверка ролей (SQLAlchemy, фаза 1а.3).
+
+Сигнатуры сохранены: роуты и шаблоны не меняются. current_user() и
+check_login() возвращают словарь с теми же ключами, что раньше отдавал
+sqlite3.Row: id, username, full_name, role, employee_id, brigade_id.
+"""
 from functools import wraps
 
 from flask import flash, redirect, session, url_for
 
-from db.database import get_connection
 from db.security import verify_password
+from models import db
+import models.core as m
+
+# Имя роли в БД -> код, который используют роуты ("admin" / "employee").
+# Временное решение: в фазе 4 роли станут данными с матрицей прав (Д2),
+# и коды переедут в таблицу roles.
+ROLE_CODES = {"Администратор": "admin"}
+DEFAULT_ROLE_CODE = "employee"
+
+
+def _user_dict(user):
+    role_name = user.role.name if user.role else ""
+    return {
+        "id": user.id,
+        "username": user.username,
+        "full_name": user.full_name,
+        "role": ROLE_CODES.get(role_name, DEFAULT_ROLE_CODE),
+        "role_name": role_name,
+        "employee_id": user.employee_id,
+        "brigade_id": user.employee.brigade_id if user.employee else None,
+        "is_active": user.is_active,
+    }
 
 
 def login_user_record(user_id):
@@ -19,23 +45,16 @@ def current_user():
     uid = session.get("user_id")
     if not uid:
         return None
-    conn = get_connection()
-    row = conn.execute(
-        "SELECT u.id, u.username, u.full_name, u.role, u.employee_id, "
-        "b.id AS brigade_id FROM users u "
-        "LEFT JOIN employees e ON e.id = u.employee_id "
-        "LEFT JOIN brigades b ON b.id = e.brigade_id "
-        "WHERE u.id = ?", (uid,)).fetchone()
-    conn.close()
-    return row
+    user = db.session.get(m.User, uid)
+    if user is None or not user.is_active:
+        return None
+    return _user_dict(user)
 
 
 def check_login(username, password):
-    conn = get_connection()
-    row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
-    conn.close()
-    if row and verify_password(password, row["password_hash"]):
-        return row
+    user = m.User.query.filter_by(username=username).first()
+    if user and user.is_active and verify_password(password, user.password_hash):
+        return _user_dict(user)
     return None
 
 

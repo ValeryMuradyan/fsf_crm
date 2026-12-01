@@ -1,63 +1,88 @@
-"""Справочники: бригады, сотрудники, виды работ."""
-from db.database import get_connection
+"""Справочники: бригады, сотрудники, виды работ (SQLAlchemy, фаза 1а.3).
+
+Функции возвращают словари с теми же ключами, что раньше отдавали
+SQL-запросы (включая brigade_name, price, plan) — шаблоны не меняются.
+"""
+from models import db
+import models.core as m
+
+
+def _brigade_dict(b):
+    return {"id": b.id, "name": b.name, "foreman": b.foreman or "", "is_active": b.is_active}
+
+
+def _employee_dict(e):
+    return {
+        "id": e.id,
+        "brigade_id": e.brigade_id,
+        "full_name": e.full_name,
+        "phone": e.phone or "",
+        "position": e.position or "",
+        "is_active": e.is_active,
+        "contract_type": e.contract_type or "staff",
+        "pay_scheme": e.pay_scheme or "unit",
+        "base_rate": e.base_rate or 0,
+        "brigade_name": e.brigade.name if e.brigade else "",
+    }
+
+
+def _work_type_dict(w):
+    return {
+        "id": w.id,
+        "name": w.name,
+        "unit": w.unit or "м2",
+        "default_rate": w.default_rate or 0,
+        "price": w.default_rate or 0,  # старое имя колонки — для шаблонов
+        "plan": 0,  # план теперь задаётся по объектам (Д3), появится в фазе 1б
+        "is_active": w.is_active,
+    }
 
 
 def list_brigades(active_only=False):
-    conn = get_connection()
-    sql = 'SELECT * FROM brigades'
+    q = m.Brigade.query
     if active_only:
-        sql += ' WHERE is_active = 1'
-    rows = conn.execute(sql + ' ORDER BY name').fetchall()
-    conn.close()
-    return rows
+        q = q.filter_by(is_active=True)
+    return [_brigade_dict(b) for b in q.order_by(m.Brigade.name).all()]
 
 
-def add_brigade(name, foreman=''):
-    conn = get_connection()
-    conn.execute('INSERT INTO brigades(name, foreman) VALUES (?, ?)', (name.strip(), foreman.strip()))
-    conn.commit()
-    conn.close()
+def add_brigade(name, foreman=""):
+    db.session.add(m.Brigade(name=name.strip(), foreman=(foreman or "").strip()))
+    db.session.commit()
 
 
 def list_employees(active_only=False):
-    conn = get_connection()
-    sql = 'SELECT e.*, b.name AS brigade_name FROM employees e LEFT JOIN brigades b ON b.id = e.brigade_id'
+    q = m.Employee.query
     if active_only:
-        sql += ' WHERE e.is_active = 1'
-    rows = conn.execute(sql + ' ORDER BY e.full_name').fetchall()
-    conn.close()
-    return rows
+        q = q.filter_by(is_active=True)
+    return [_employee_dict(e) for e in q.order_by(m.Employee.full_name).all()]
 
 
-def add_employee(brigade_id, full_name, position='монтажник'):
-    conn = get_connection()
-    conn.execute('INSERT INTO employees(brigade_id, full_name, position) VALUES (?, ?, ?)',
-                 (brigade_id, full_name.strip(), position.strip()))
-    conn.commit()
-    conn.close()
+def add_employee(brigade_id, full_name, position="монтажник"):
+    db.session.add(m.Employee(brigade_id=brigade_id, full_name=full_name.strip(),
+                              position=(position or "монтажник").strip()))
+    db.session.commit()
 
 
 def list_work_types(active_only=False):
-    conn = get_connection()
-    sql = 'SELECT * FROM work_types'
+    q = m.WorkType.query
     if active_only:
-        sql += ' WHERE is_active = 1'
-    rows = conn.execute(sql + ' ORDER BY name').fetchall()
-    conn.close()
-    return rows
+        q = q.filter_by(is_active=True)
+    return [_work_type_dict(w) for w in q.order_by(m.WorkType.name).all()]
 
 
-def add_work_type(name, unit='м2', price=0, plan=0):
-    conn = get_connection()
-    conn.execute('INSERT INTO work_types(name, unit, price, plan) VALUES (?, ?, ?, ?)',
-                 (name.strip(), unit.strip(), float(price), float(plan)))
-    conn.commit()
-    conn.close()
+def add_work_type(name, unit="м2", price=0, plan=0):
+    # plan больше не хранится глобально: объёмы задаются по объектам (Д3, фаза 1б)
+    db.session.add(m.WorkType(name=name.strip(), unit=(unit or "м2").strip(),
+                              default_rate=float(price)))
+    db.session.commit()
+
+
+_ACTIVE_MODELS = {"brigades": m.Brigade, "employees": m.Employee, "work_types": m.WorkType}
 
 
 def set_active(table, record_id, active):
-    assert table in ('brigades', 'employees', 'work_types')
-    conn = get_connection()
-    conn.execute('UPDATE ' + table + ' SET is_active = ? WHERE id = ?', (int(active), record_id))
-    conn.commit()
-    conn.close()
+    assert table in _ACTIVE_MODELS
+    row = db.session.get(_ACTIVE_MODELS[table], record_id)
+    if row is not None:
+        row.is_active = bool(active)
+        db.session.commit()
