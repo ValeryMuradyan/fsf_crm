@@ -108,14 +108,29 @@
 
 ## 7. История и структура кода
 
-- Репозиторий: fsf_crm (github.com/ValeryMuradyan/fsf_crm), проект в
-  ~/Desktop/code/finance_web (macOS) и C:\Projects\fsf_crm (Windows, клонирован).
-- Текущая версия: Flask + нативный SQLite, шаблоны Jinja2, работает локально
-  на http://127.0.0.1:5000. Вход: admin/admin123 (тест), petrov/petrov123 (монтажник).
-- Исправлено: пути шаблонов/статики задаются явно через BASE_DIR в web/__init__.py;
+- Репозиторий: fsf_crm (github.com/ValeryMuradyan/fsf_crm), приватный.
+  Рабочие копии: ~/Desktop/code/finance_web (macOS) и
+  C:\Users\v_mur\Desktop\fsf_crm (Windows, клонирован; сейчас активная машина).
+- Текущая версия: Flask, основная БД data/crm.db (SQLAlchemy, новая схема),
+  старая data/finance.db остаётся до конца фазы 1а (эталон для сверки).
+- Вход: admin/admin123 (тест), petrov/petrov123 (монтажник).
+- Фаза 1а.1 готова: models/ (SQLAlchemy), модели из PROJECT.md §4, у ExpenseItem
+  есть поле notes; web/__init__.py инициализирует db и создаёт crm.db.
+- Фаза 1а.2 готова: db/migrate_to_new.py переносит finance.db → crm.db
+  (повторный запуск безопасен). Сверка переноса (2026-12-01): users 3,
+  employees 4, brigades 2, work_types 10, works 5, incomes 2, expenses 3,
+  payments 2 — всё сошлось. Старые работы перенесены со статусом confirmed,
+  расценки видов работ переехали в object_work_items (contract_rate = brigade_rate
+  = старая глобальная цена).
+- Исправлено ранее: пути шаблонов/статики через BASE_DIR в web/__init__.py;
+  secret_key стабилен (env SECRET_KEY или файл data/.secret_key, в .gitignore);
   AdGuard блокировал отрисовку 127.0.0.1 — добавлен в исключения.
+- Инфраструктура Windows: Git через Git Bash (MINGW64), VS Code, venv
+  (активация: venv\Scripts\activate). Урок: не смешивать PowerShell-команды
+  с bash-терминалом.
 - Целевая структура (фаза 1а): models/ (SQLAlchemy), services/ (бизнес-логика),
-  web/ (роуты, blueprints), templates/, static/, docs/, tests/, db/ (скрипты миграции).
+  web/ (роуты, blueprints), templates/, static/, docs/, tests/, db/ (скрипты
+  миграции).
 
 ## 8. Правила работы над проектом
 
@@ -124,3 +139,8 @@
 3. Новые решения фиксируются в разделе 2 (Дn) со строкой обоснования.
 4. Код пишется так, чтобы смену БД можно было сделать без переписывания
    бизнес-логики (SQLAlchemy, никаких сырых SQL в роутах).
+5. Длинные файлы (модели, скрипты, шаблоны, документы) передаются готовыми
+   файлами, а не текстом в чате: копирование из чата дважды ломало файлы
+   невидимыми символами. В чате — только правки до 3–5 строк.
+6. В конце сессии AI обновляет PROJECT.md и BACKLOG.md и отдаёт файлами;
+   владелец заменяет их в docs/ и коммитит. Истина — версия в Git.
