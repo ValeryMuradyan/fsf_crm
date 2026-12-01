@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 data/finance.db
 .DS_Store
+data/.secret_key

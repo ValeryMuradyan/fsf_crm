@@ -1,9 +1,13 @@
 """Фабрика Flask-приложения."""
+import os
 import secrets
 
 from flask import Flask
 
 from db.database import init_db
+
+# Корень проекта: папка, где лежат main.py, templates/, static/
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def fmt_money(value):
@@ -13,10 +17,33 @@ def fmt_money(value):
         return str(value)
 
 
+def _load_secret_key():
+    """Стабильный secret_key: из переменной окружения или из файла.
+    Файл создаётся один раз, чтобы сессии не слетали при перезапуске."""
+    key = os.environ.get("SECRET_KEY")
+    if key:
+        return key
+    key_path = os.path.join(BASE_DIR, "data", ".secret_key")
+    os.makedirs(os.path.dirname(key_path), exist_ok=True)
+    if os.path.exists(key_path):
+        with open(key_path, "r", encoding="utf-8") as f:
+            key = f.read().strip()
+            if key:
+                return key
+    key = secrets.token_hex(32)
+    with open(key_path, "w", encoding="utf-8") as f:
+        f.write(key)
+    return key
+
+
 def create_app():
     init_db()
-    app = Flask(__name__)
-    app.secret_key = secrets.token_hex(16)
+    app = Flask(
+        __name__,
+        template_folder=os.path.join(BASE_DIR, "templates"),
+        static_folder=os.path.join(BASE_DIR, "static"),
+    )
+    app.secret_key = _load_secret_key()
     app.jinja_env.filters["money"] = fmt_money
 
     from web.routes import main_bp
