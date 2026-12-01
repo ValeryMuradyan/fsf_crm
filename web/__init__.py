@@ -5,6 +5,7 @@ import secrets
 from flask import Flask
 
 from db.database import init_db
+from models import db as _db
 
 # Корень проекта: папка, где лежат main.py, templates/, static/
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -18,8 +19,7 @@ def fmt_money(value):
 
 
 def _load_secret_key():
-    """Стабильный secret_key: из переменной окружения или из файла.
-    Файл создаётся один раз, чтобы сессии не слетали при перезапуске."""
+    """Стабильный secret_key: из переменной окружения или из файла."""
     key = os.environ.get("SECRET_KEY")
     if key:
         return key
@@ -43,6 +43,11 @@ def create_app():
         template_folder=os.path.join(BASE_DIR, "templates"),
         static_folder=os.path.join(BASE_DIR, "static"),
     )
+    app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(BASE_DIR, "data", "crm.db")
+    app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+    _db.init_app(app)
+    with app.app_context():
+        _db.create_all()
     app.secret_key = _load_secret_key()
     app.jinja_env.filters["money"] = fmt_money
 
