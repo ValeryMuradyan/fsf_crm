@@ -9,7 +9,8 @@ INSERT, поэтому запись в before_flush давала entity_id = Non
 Подключение: import services.audit в web/__init__.py (выполняется до
 create_app(), поэтому таблица создастся первым create_all).
 """
-from flask import has_app_context
+from flask import has_request_context
+
 from sqlalchemy import event
 
 import models.core as m
@@ -17,15 +18,16 @@ from models import db
 
 
 def _current_user_id():
-    """Id пользователя из сессии Flask; вне запроса (например, сиды) — None.
+    """Id пользователя из сессии Flask; вне запроса (сиды, скрипты) — None.
 
     Читаем сессию напрямую, без обращения к БД: во время flush базы
     запрашивать нельзя.
     """
-    if not has_app_context():
+    if not has_request_context():
         return None
     from flask import session as flask_session
     return flask_session.get("user_id")
+
 
 
 def log_action(action, entity, entity_id=None, details=""):
