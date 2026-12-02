@@ -154,7 +154,7 @@ def payments_delete(record_id):
 @login_required
 def payroll():
     start = request.args.get("start"); end = request.args.get("end")
-    return render_template("payroll_service.html", user=current_user(),
+    return render_template("payroll.html", user=current_user(),
                            rows=payroll_service.payroll_summary(start, end), start=start, end=end)
 
 
