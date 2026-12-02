@@ -4,7 +4,9 @@ from datetime import date
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
-from services import catalog, journals, payroll, reports
+from services import catalog, journals, reports
+from services import payroll as payroll_service
+
 from web.auth import (admin_required, check_login, current_user, login_required,
                       login_user_record, logout_user_record)
 
@@ -152,8 +154,8 @@ def payments_delete(record_id):
 @login_required
 def payroll():
     start = request.args.get("start"); end = request.args.get("end")
-    return render_template("payroll.html", user=current_user(),
-                           rows=payroll.payroll_summary(start, end), start=start, end=end)
+    return render_template("payroll_service.html", user=current_user(),
+                           rows=payroll_service.payroll_summary(start, end), start=start, end=end)
 
 
 @main_bp.route("/catalogs")
@@ -221,7 +223,7 @@ def reports_view():
 def cabinet():
     user = current_user()
     start = request.args.get("start"); end = request.args.get("end")
-    summary = payroll.employee_summary(user["employee_id"], start, end) if user["employee_id"] else None
+    summary = payroll_service.employee_summary(user["employee_id"], start, end) if user["employee_id"] else None
     my_works = journals.list_works(start, end, employee_id=user["employee_id"]) if user["employee_id"] else []
     my_payments = journals.list_payments(start, end, employee_id=user["employee_id"]) if user["employee_id"] else []
     return render_template("cabinet.html", user=user, summary=summary,
