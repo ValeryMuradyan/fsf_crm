@@ -35,10 +35,20 @@ def _user_dict(user):
 
 def login_user_record(user_id):
     session["user_id"] = user_id
+    from services.audit import log_action
+    log_action("login", "users", user_id)
+    db.session.commit()
 
 
 def logout_user_record():
+    uid = session.get("user_id")
+    if uid:
+        from services.audit import log_action
+        log_action("logout", "users", uid)
+        db.session.commit()
     session.pop("user_id", None)
+
+
 
 
 def current_user():

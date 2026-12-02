@@ -6,6 +6,8 @@ from flask import Flask
 
 from db.database import init_db
 from models import db as _db
+import services.audit  # F401 — регистрирует события SQLAlchemy для audit_log
+
 
 # Корень проекта: папка, где лежат main.py, templates/, static/
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
