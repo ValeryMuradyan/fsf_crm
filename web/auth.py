@@ -1,22 +1,34 @@
-"""Авторизация и проверка ролей (SQLAlchemy, фаза 1а.3).
+"""Авторизация и проверка прав (фазы 1а.3 + 1б.0).
 
-Сигнатуры сохранены: роуты и шаблоны не меняются. current_user() и
-check_login() возвращают словарь с теми же ключами, что раньше отдавал
-sqlite3.Row: id, username, full_name, role, employee_id, brigade_id.
+current_user() и check_login() возвращают словарь с прежними ключами
+(id, username, full_name, role, employee_id, brigade_id) плюс новые:
+role_name, is_active, permissions — набор кодов прав из БД.
+Право roles.manage у роли "Администратор" неотчуждаемо (Д10): роль
+администратора проходит любую проверку прав по определению.
 """
 from functools import wraps
 
-from flask import flash, redirect, session, url_for
+from flask import abort, flash, redirect, session, url_for
 
 from db.security import verify_password
 from models import db
 import models.core as m
 
+ADMIN_ROLE_NAME = "Администратор"
+
 # Имя роли в БД -> код, который используют роуты ("admin" / "employee").
-# Временное решение: в фазе 4 роли станут данными с матрицей прав (Д2),
-# и коды переедут в таблицу roles.
-ROLE_CODES = {"Администратор": "admin"}
+# Временное решение до 1б.1: коды переедут, когда роуты перейдут
+# с user["role"] на permission_required.
+ROLE_CODES = {ADMIN_ROLE_NAME: "admin"}
 DEFAULT_ROLE_CODE = "employee"
+
+
+def _permission_codes(role_name, role):
+    if role_name == ADMIN_ROLE_NAME:
+        return {p.code for p in m.Permission.query.all()}
+    if role is None:
+        return set()
+    return {p.code for p in role.permissions}
 
 
 def _user_dict(user):
@@ -30,6 +42,7 @@ def _user_dict(user):
         "employee_id": user.employee_id,
         "brigade_id": user.employee.brigade_id if user.employee else None,
         "is_active": user.is_active,
+        "permissions": _permission_codes(role_name, user.role),
     }
 
 
@@ -47,8 +60,6 @@ def logout_user_record():
         log_action("logout", "users", uid)
         db.session.commit()
     session.pop("user_id", None)
-
-
 
 
 def current_user():
@@ -78,7 +89,7 @@ def login_required(view):
 
 
 def admin_required(view):
-    """Мутации доступны только администратору."""
+    """Мутации доступны только администратору (временное, до 1б.1)."""
     @wraps(view)
     def wrapped(*args, **kwargs):
         user = current_user()
@@ -89,3 +100,18 @@ def admin_required(view):
             return redirect(url_for("main.overview"))
         return view(*args, **kwargs)
     return wrapped
+
+
+def permission_required(code):
+    """Доступ по коду права из БД (Д10). Роль администратора проходит всегда."""
+    def deco(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            user = current_user()
+            if not user:
+                return redirect(url_for("main.login"))
+            if user["role"] != "admin" and code not in user["permissions"]:
+                abort(403)
+            return view(*args, **kwargs)
+        return wrapped
+    return deco

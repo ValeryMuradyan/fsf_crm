@@ -9,6 +9,7 @@ from models import db as _db
 import services.audit  # F401 — регистрирует события SQLAlchemy для audit_log
 
 
+
 # Корень проекта: папка, где лежат main.py, templates/, static/
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -55,4 +56,7 @@ def create_app():
 
     from web.routes import main_bp
     app.register_blueprint(main_bp)
+
+    from web.admin import admin_bp
+    app.register_blueprint(admin_bp)
     return app

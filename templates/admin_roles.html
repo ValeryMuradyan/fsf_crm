@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Роли</h1>
+<p><a href="{{ url_for('admin.permissions') }}">Права ролей</a> ·
+   <a href="{{ url_for('admin.users') }}">Пользователи</a></p>
+
+<details>
+<summary>＋ Добавить роль</summary>
+<form method="post" action="{{ url_for('admin.roles_add') }}">
+  <label>Название <input name="name" required></label>
+  <label>Описание <input name="description"></label>
+  <button type="submit">Добавить</button>
+</form>
+</details>
+
+<table>
+  <thead><tr><th>Роль</th><th>Прав</th><th>Пользователей</th><th></th></tr></thead>
+  <tbody>
+    {% for r in roles %}
+    <tr>
+      <td>{{ r.name }}{% if r.description %} — {{ r.description }}{% endif %}</td>
+      <td>{{ r.codes|length }}</td>
+      <td>{{ r.users_count }}</td>
+      <td>
+        {% if r.users_count == 0 and r.name != 'Администратор' %}
+        <form method="post" action="{{ url_for('admin.roles_delete', role_id=r.id) }}">
+          <button type="submit">Удалить</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
