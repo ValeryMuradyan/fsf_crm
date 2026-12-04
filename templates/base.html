@@ -15,10 +15,12 @@
       <a href="{{ url_for('main.overview') }}"
          class="{{ 'active' if request.endpoint == 'main.overview' }}">
          <span class="icon">▦</span> Обзор</a>
-      {% if user.role == 'admin' %}
+      {% if user.is_admin or 'works.add' in user.permissions or 'works.edit' in user.permissions %}
       <a href="{{ url_for('main.works') }}"
          class="{{ 'active' if request.endpoint == 'main.works' }}">
          <span class="icon">✓</span> Работы</a>
+      {% endif %}
+      {% if user.role == 'admin' %}
       <a href="{{ url_for('main.incomes') }}"
          class="{{ 'active' if request.endpoint == 'main.incomes' }}">
          <span class="icon">↓</span> Приход</a>
