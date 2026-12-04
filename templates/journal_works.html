@@ -1,43 +1,63 @@
 {% extends "base.html" %}
 {% block content %}
+{% set can_edit_journal = user.is_admin or 'works.edit' in user.permissions %}
 <h1>Журнал выполненных работ</h1>
-{% if user.role == 'admin' %}
-<details class="add-form"><summary>＋ Добавить работу</summary>
-<form method="post">
-  <label>Дата <input type="date" name="work_date" required></label>
-  <label>Бригада
-    <select name="brigade_id" required><option value=""></option>
-      {% for b in brigades %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></label>
-  <label>Сотрудник
-    <select name="employee_id"><option value="">— вся бригада —</option>
-      {% for e in employees %}<option value="{{ e.id }}">{{ e.full_name }} ({{ e.brigade_name }})</option>{% endfor %}</select></label>
-  <label>Вид работы
-    <select name="work_type_id" required><option value=""></option>
-      {% for w in work_types %}<option value="{{ w.id }}">{{ w.name }} — {{ w.price|money }} ₽/{{ w.unit }}</option>{% endfor %}</select></label>
-  <label>Объём <input type="number" step="0.01" name="quantity" required></label>
-  <label>Объект <input name="object_name"></label>
-  <label>Примечание <input name="notes"></label>
-  <button class="btn">Сохранить</button>
-</form>
+
+{% if user.is_admin %}
+<details class="add-form" {{ 'open' if edit_w }}>
+  <summary>{{ '✎ Правка работы от ' ~ edit_w.work_date if edit_w else '＋ Добавить работу' }}</summary>
+  <form method="post" action="{{ url_for('main.works_edit', record_id=edit_w.id) if edit_w else url_for('main.works') }}">
+    <label>Дата <input type="date" name="work_date" required value="{{ edit_w.work_date if edit_w else '' }}"></label>
+    <label>Бригада
+      <select name="brigade_id" required><option value=""></option>
+        {% for b in brigades %}<option value="{{ b.id }}" {{ 'selected' if edit_w and edit_w.brigade_id == b.id }}>{{ b.name }}</option>{% endfor %}</select></label>
+    <label>Сотрудник
+      <select name="employee_id"><option value="">— вся бригада —</option>
+        {% for e in employees %}<option value="{{ e.id }}" {{ 'selected' if edit_w and edit_w.employee_id == e.id }}>{{ e.full_name }} ({{ e.brigade_name }})</option>{% endfor %}</select></label>
+    <label>Вид работы
+      <select name="work_type_id" required><option value=""></option>
+        {% for wt in work_types %}<option value="{{ wt.id }}" {{ 'selected' if edit_w and edit_w.work_type_id == wt.id }}>{{ wt.name }} — {{ wt.price|money }} ₽/{{ wt.unit }}</option>{% endfor %}</select></label>
+    <label>Объём <input type="number" step="0.01" name="quantity" required value="{{ edit_w.quantity if edit_w else '' }}"></label>
+    <label>Объект <input name="object_name" value="{{ edit_w.object_name if edit_w else '' }}"></label>
+    <label>Примечание <input name="notes" value="{{ edit_w.notes if edit_w else '' }}"></label>
+    <button class="btn">{{ 'Сохранить изменения' if edit_w else 'Сохранить' }}</button>
+    {% if edit_w %}<a class="tbtn" href="{{ url_for('main.works') }}">Отмена</a>{% endif %}
+  </form>
 </details>
 {% endif %}
+
 <form class="filter" method="get">
   <input type="date" name="start" value="{{ start or '' }}">
   <input type="date" name="end" value="{{ end or '' }}">
-  <button class="btn small">Фильтр</button>
+  <button class="ghost">Фильтр</button>
 </form>
+
 <table>
-  <tr><th>Дата</th><th>Объект</th><th>Вид работы</th><th>Объём</th><th>Сумма, ₽</th><th>Бригада</th><th>Сотрудник</th>{% if user.role == 'admin' %}<th></th>{% endif %}</tr>
+  <thead><tr>
+    <th>Дата</th><th>Объект</th><th>Вид работы</th><th>Объём</th>
+    <th>Сумма, ₽</th><th>Бригада</th><th>Сотрудник</th><th>Статус</th>
+    {% if can_edit_journal %}<th></th>{% endif %}
+  </tr></thead>
+  <tbody>
   {% for w in rows %}
   <tr>
     <td>{{ w.work_date }}</td><td>{{ w.object_name }}</td>
     <td>{{ w.work_name }}</td><td>{{ w.quantity }} {{ w.unit }}</td>
-    <td>{{ w.amount|money }}</td><td>{{ w.brigade_name }}</td>
+    <td class="money">{{ w.amount|money }}</td><td>{{ w.brigade_name }}</td>
     <td>{{ w.employee_name or 'бригада' }}</td>
-    {% if user.role == 'admin' %}
-    <td><form method="post" action="{{ url_for('main.works_delete', record_id=w.id) }}"><button class="btn small danger">✕</button></form></td>
+    <td><span class="badge {{ 'b-ok' if w.status == 'confirmed' else 'b-warn' }}">{{ 'Подтверждено' if w.status == 'confirmed' else 'Внесено' }}</span></td>
+    {% if can_edit_journal %}
+    <td>
+      {% if w.status != 'confirmed' or user.is_admin %}
+      <a class="icobtn" href="{{ url_for('main.works_edit', record_id=w.id) }}" title="Редактировать">✎</a>
+      {% endif %}
+      {% if user.is_admin %}
+      <form class="inline" method="post" action="{{ url_for('main.works_delete', record_id=w.id) }}"><button class="icobtn danger" title="Удалить">✕</button></form>
+      {% endif %}
+    </td>
     {% endif %}
   </tr>
-  {% else %}<tr><td colspan="8">Записей нет</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="{{ 9 if can_edit_journal else 8 }}">Записей нет</td></tr>{% endfor %}
+  </tbody>
 </table>
 {% endblock %}

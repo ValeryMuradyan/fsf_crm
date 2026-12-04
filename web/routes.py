@@ -38,13 +38,28 @@ def logout():
     return redirect(url_for("main.login"))
 
 
+@main_bp.route("/theme/toggle", methods=["POST"])
+@login_required
+def theme_toggle():
+    from models import db
+    import models.core as m
+    user = db.session.get(m.User, current_user()["id"])
+    user.theme = "light" if (user.theme or "dark") == "dark" else "dark"
+    db.session.commit()
+    return redirect(request.referrer or url_for("main.overview"))
+
+
 @main_bp.route("/")
 @login_required
 def overview():
+    import services.dashboard as dash
     start, end = _month_range()
     totals = reports.period_totals(start, end)
+    prev_start, prev_end = dash.prev_month_bounds(start)
+    prev_totals = reports.period_totals(prev_start, prev_end)
     brigades = reports.brigade_totals(start, end)
     return render_template("overview.html", user=current_user(), totals=totals,
+                           summary=dash.summary(totals, prev_totals, today=start),
                            brigades=brigades, start=start, end=end)
 
 
@@ -69,7 +84,7 @@ def works():
                            brigades=catalog.list_brigades(True),
                            employees=catalog.list_employees(True),
                            work_types=catalog.list_work_types(True),
-                           start=start, end=end)
+                           start=start, end=end, edit_w=None)
 
 
 @main_bp.route("/works/delete/<int:record_id>", methods=["POST"])
@@ -78,6 +93,39 @@ def works_delete(record_id):
     journals.delete_record("works", record_id)
     flash("Запись удалена.", "ok")
     return redirect(url_for("main.works"))
+
+
+@main_bp.route("/works/edit/<int:record_id>", methods=["GET", "POST"])
+@login_required
+def works_edit(record_id):
+    user = current_user()
+    if not (user["is_admin"] or "works.edit" in user["permissions"]):
+        flash("Недостаточно прав для редактирования.", "error")
+        return redirect(url_for("main.works"))
+    w = journals.get_work(record_id)
+    if w is None:
+        flash("Запись не найдена.", "error")
+        return redirect(url_for("main.works"))
+    if w["status"] == "confirmed" and not user["is_admin"]:
+        flash("Подтверждённую запись правит только администратор.", "error")
+        return redirect(url_for("main.works"))
+    if request.method == "POST":
+        journals.update_work(record_id, request.form["work_date"],
+                             int(request.form["brigade_id"]),
+                             int(request.form["employee_id"]) if request.form["employee_id"] else None,
+                             int(request.form["work_type_id"]), float(request.form["quantity"]),
+                             request.form.get("object_name", ""), request.form.get("notes", ""))
+        flash("Работа обновлена.", "ok")
+        return redirect(url_for("main.works"))
+    start = request.args.get("start")
+    end = request.args.get("end")
+    rows = (journals.list_works(start, end) if user["is_admin"]
+            else journals.list_works(employee_id=user["employee_id"]))
+    return render_template("journal_works.html", user=user, rows=rows,
+                           brigades=catalog.list_brigades(True),
+                           employees=catalog.list_employees(True),
+                           work_types=catalog.list_work_types(True),
+                           start=start, end=end, edit_w=w)
 
 
 @main_bp.route("/incomes", methods=["GET", "POST"])

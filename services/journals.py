@@ -207,3 +207,42 @@ def delete_record(table, record_id):
     if row is not None:
         db.session.delete(row)
         db.session.commit()
+
+
+def get_work(record_id):
+    """Одна запись работ в том же формате строк, что list_works."""
+    w = db.session.get(m.WorkLog, record_id)
+    if w is None:
+        return None
+    bmap = {b.id: b.name for b in m.Brigade.query.all()}
+    emap = {e.id: e.full_name for e in m.Employee.query.all()}
+    omap = {o.id: o.name for o in m.ConstructionObject.query.all()}
+    wtmap = {x.id: {"name": x.name, "unit": x.unit or "м2"}
+             for x in m.WorkType.query.all()}
+    return _work_dict(w, bmap, emap, omap, wtmap)
+
+
+def update_work(record_id, work_date, brigade_id, employee_id, work_type_id,
+                quantity, object_name="", notes=""):
+    """Правка записи работ. Логика пересчёта та же, что в add_work:
+    объект по имени, расценка — бригадная из object_work_items с fallback
+    на work_types.default_rate. Статус записи не меняется."""
+    w = db.session.get(m.WorkLog, record_id)
+    if w is None:
+        raise ValueError("Запись не найдена")
+    wt = db.session.get(m.WorkType, work_type_id)
+    if wt is None:
+        raise ValueError("Вид работы не найден")
+    obj = _object_by_name(object_name) or _object_by_name(NO_OBJECT_NAME)
+    item = _ensure_work_item(obj, wt)
+    price = item.brigade_rate or wt.default_rate or 0
+    w.work_date = _to_date(work_date)
+    w.object_id = obj.id
+    w.work_type_id = wt.id
+    w.work_item_id = item.id
+    w.brigade_id = brigade_id
+    w.employee_id = employee_id
+    w.quantity = float(quantity)
+    w.amount = round(float(quantity) * price, 2)
+    w.notes = (notes or "").strip()
+    db.session.commit()
