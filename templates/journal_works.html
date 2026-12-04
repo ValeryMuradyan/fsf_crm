@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
 {% set can_edit_journal = user.is_admin or 'works.edit' in user.permissions %}
+{% set can_add = user.is_admin or 'works.add' in user.permissions %}
 <h1>Журнал выполненных работ</h1>
 
-{% if user.is_admin %}
+{% if can_add %}
 <details class="add-form" {{ 'open' if edit_w }}>
   <summary>{{ '✎ Правка работы от ' ~ edit_w.work_date if edit_w else '＋ Добавить работу' }}</summary>
   <form method="post" action="{{ url_for('main.works_edit', record_id=edit_w.id) if edit_w else url_for('main.works') }}">
@@ -48,6 +49,9 @@
     <td><span class="badge {{ 'b-ok' if w.status == 'confirmed' else 'b-warn' }}">{{ 'Подтверждено' if w.status == 'confirmed' else 'Внесено' }}</span></td>
     {% if can_edit_journal %}
     <td>
+      {% if user.is_admin and w.status != 'confirmed' %}
+      <form class="inline" method="post" action="{{ url_for('main.works_confirm', record_id=w.id) }}"><button class="icobtn ok" title="Подтвердить">✓</button></form>
+      {% endif %}
       {% if w.status != 'confirmed' or user.is_admin %}
       <a class="icobtn" href="{{ url_for('main.works_edit', record_id=w.id) }}" title="Редактировать">✎</a>
       {% endif %}

@@ -531,3 +531,7 @@ button.danger {
   flex-wrap: wrap;
   margin-bottom: 14px
 }
+
+button.ok {
+  background: var(--ok)
+}

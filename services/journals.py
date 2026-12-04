@@ -89,7 +89,9 @@ def list_works(start=None, end=None, brigade_id=None, employee_id=None):
 
 
 def add_work(work_date, brigade_id, employee_id, work_type_id, quantity,
-             object_name="", notes=""):
+             object_name="", notes="", status="confirmed"):
+    """Новая запись работ. Статус передаёт роут: админ вносит сразу
+    подтверждённой (наследие фазы 0), ПТО — «внесено» (pending)."""
     wt = db.session.get(m.WorkType, work_type_id)
     if wt is None:
         raise ValueError("Вид работы не найден")
@@ -100,7 +102,7 @@ def add_work(work_date, brigade_id, employee_id, work_type_id, quantity,
         work_date=_to_date(work_date), object_id=obj.id, work_type_id=wt.id,
         work_item_id=item.id, brigade_id=brigade_id, employee_id=employee_id,
         quantity=float(quantity), amount=round(float(quantity) * price, 2),
-        status="confirmed", notes=(notes or "").strip())
+        status=status, notes=(notes or "").strip())
     db.session.add(log)
     db.session.commit()
     return log.id
@@ -245,4 +247,13 @@ def update_work(record_id, work_date, brigade_id, employee_id, work_type_id,
     w.quantity = float(quantity)
     w.amount = round(float(quantity) * price, 2)
     w.notes = (notes or "").strip()
+    db.session.commit()
+
+def confirm_work(record_id):
+    """Подтверждение записи работ. Пересчёт суммы не нужен — он уже
+    сделан при внесении/правке; меняется только статус."""
+    w = db.session.get(m.WorkLog, record_id)
+    if w is None:
+        raise ValueError("Запись не найдена")
+    w.status = "confirmed"
     db.session.commit()

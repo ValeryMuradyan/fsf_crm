@@ -67,19 +67,24 @@ def overview():
 @login_required
 def works():
     user = current_user()
-    if request.method == "POST" and user["role"] == "admin":
+    can_add = user["is_admin"] or "works.add" in user["permissions"]
+    if request.method == "POST" and can_add:
         journals.add_work(
             request.form["work_date"], int(request.form["brigade_id"]),
             int(request.form["employee_id"]) if request.form["employee_id"] else None,
             int(request.form["work_type_id"]), float(request.form["quantity"]),
-            request.form.get("object_name", ""), request.form.get("notes", ""))
+            request.form.get("object_name", ""), request.form.get("notes", ""),
+            status="confirmed" if user["is_admin"] else "pending")
         flash("Работа добавлена.", "ok")
         return redirect(url_for("main.works"))
-    start = request.args.get("start"); end = request.args.get("end")
-    if not user or user["role"] != "admin":
-        rows = journals.list_works(employee_id=user["employee_id"]) if user else []
-    else:
+    start = request.args.get("start")
+    end = request.args.get("end")
+    if can_add:
         rows = journals.list_works(start, end)
+    elif user["employee_id"]:
+        rows = journals.list_works(employee_id=user["employee_id"])
+    else:
+        rows = []
     return render_template("journal_works.html", user=user, rows=rows,
                            brigades=catalog.list_brigades(True),
                            employees=catalog.list_employees(True),
@@ -92,6 +97,14 @@ def works():
 def works_delete(record_id):
     journals.delete_record("works", record_id)
     flash("Запись удалена.", "ok")
+    return redirect(url_for("main.works"))
+
+
+@main_bp.route("/works/confirm/<int:record_id>", methods=["POST"])
+@admin_required
+def works_confirm(record_id):
+    journals.confirm_work(record_id)
+    flash("Работа подтверждена.", "ok")
     return redirect(url_for("main.works"))
 
 
