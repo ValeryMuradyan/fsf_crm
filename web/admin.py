@@ -58,18 +58,19 @@ def users():
                            roles=admin_svc.list_roles())
 
 
-@admin_bp.route("/users/<int:user_id>/role", methods=["POST"])
+@admin_bp.route("/users/<int:user_id>/roles", methods=["POST"])
 @permission_required("users.manage")
-def users_role(user_id):
+def users_roles(user_id):
     me = current_user()
     if user_id == me["id"]:
-        flash("Себе роль сменить нельзя.", "error")
+        flash("Себе роли сменить нельзя.", "error")
         return redirect(url_for("admin.users"))
-    if admin_svc.set_user_role(user_id, request.form.get("role_id", type=int)):
-        flash("Роль обновлена.", "ok")
+    if admin_svc.set_user_roles(user_id, request.form.getlist("role_ids", type=int)):
+        flash("Роли обновлены.", "ok")
     else:
-        flash("Смену роли не проводим: это последний активный администратор.", "error")
+        flash("Изменение не применено: это последний активный администратор.", "error")
     return redirect(url_for("admin.users"))
+
 
 
 @admin_bp.route("/users/<int:user_id>/active", methods=["POST"])

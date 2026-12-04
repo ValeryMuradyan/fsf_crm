@@ -1,10 +1,10 @@
-"""Авторизация и проверка прав (фазы 1а.3 + 1б.0).
+"""Авторизация и проверка прав (фазы 1а.3, 1б.0, 1б.0а).
 
-current_user() и check_login() возвращают словарь с прежними ключами
-(id, username, full_name, role, employee_id, brigade_id) плюс новые:
-role_name, is_active, permissions — набор кодов прав из БД.
-Право roles.manage у роли "Администратор" неотчуждаемо (Д10): роль
-администратора проходит любую проверку прав по определению.
+Несколько ролей у пользователя (Д11): права — объединение прав всех
+ролей; "role" для шаблонов — "admin", если хотя бы одна роль админская,
+иначе "employee". current_user() и check_login() возвращают словарь
+с ключами: id, username, full_name, role, role_name, role_ids,
+employee_id, brigade_id, is_active, is_admin, permissions.
 """
 from functools import wraps
 
@@ -15,34 +15,33 @@ from models import db
 import models.core as m
 
 ADMIN_ROLE_NAME = "Администратор"
-
-# Имя роли в БД -> код, который используют роуты ("admin" / "employee").
-# Временное решение до 1б.1: коды переедут, когда роуты перейдут
-# с user["role"] на permission_required.
-ROLE_CODES = {ADMIN_ROLE_NAME: "admin"}
 DEFAULT_ROLE_CODE = "employee"
 
 
-def _permission_codes(role_name, role):
-    if role_name == ADMIN_ROLE_NAME:
+def _permission_codes(roles):
+    if ADMIN_ROLE_NAME in (r.name for r in roles):
         return {p.code for p in m.Permission.query.all()}
-    if role is None:
-        return set()
-    return {p.code for p in role.permissions}
+    perms = set()
+    for r in roles:
+        perms |= {p.code for p in r.permissions}
+    return perms
 
 
 def _user_dict(user):
-    role_name = user.role.name if user.role else ""
+    roles = list(user.roles)
+    is_admin = ADMIN_ROLE_NAME in (r.name for r in roles)
     return {
         "id": user.id,
         "username": user.username,
         "full_name": user.full_name,
-        "role": ROLE_CODES.get(role_name, DEFAULT_ROLE_CODE),
-        "role_name": role_name,
+        "role": "admin" if is_admin else DEFAULT_ROLE_CODE,
+        "role_name": ", ".join(r.name for r in roles) if roles else "",
+        "role_ids": [r.id for r in roles],
         "employee_id": user.employee_id,
         "brigade_id": user.employee.brigade_id if user.employee else None,
         "is_active": user.is_active,
-        "permissions": _permission_codes(role_name, user.role),
+        "is_admin": is_admin,
+        "permissions": _permission_codes(roles),
     }
 
 
@@ -95,7 +94,7 @@ def admin_required(view):
         user = current_user()
         if not user:
             return redirect(url_for("main.login"))
-        if user["role"] != "admin":
+        if not user["is_admin"]:
             flash("Недостаточно прав: у сотрудника доступ только на просмотр.", "error")
             return redirect(url_for("main.overview"))
         return view(*args, **kwargs)
@@ -103,14 +102,14 @@ def admin_required(view):
 
 
 def permission_required(code):
-    """Доступ по коду права из БД (Д10). Роль администратора проходит всегда."""
+    """Доступ по коду права из БД (Д10). Админская роль проходит всегда."""
     def deco(view):
         @wraps(view)
         def wrapped(*args, **kwargs):
             user = current_user()
             if not user:
                 return redirect(url_for("main.login"))
-            if user["role"] != "admin" and code not in user["permissions"]:
+            if not user["is_admin"] and code not in user["permissions"]:
                 abort(403)
             return view(*args, **kwargs)
         return wrapped

@@ -1,9 +1,8 @@
-"""Админ-панель: роли, права, пользователи (фаза 1б.0).
+"""Админ-панель: роли, права, пользователи (фазы 1б.0 и 1б.0а).
 
-Роли и права — данные в БД (Д2, Д10): сервис читает и меняет таблицы
-roles/permissions/role_permissions, проверки прав живут в web/auth.py.
-Действия панели попадают в audit_log автоматически через слушатель
-services/audit.py — отдельного логирования здесь не нужно.
+Роли и права — данные в БД (Д2, Д10), у пользователя несколько ролей (Д11),
+права пользователя — объединение прав всех его ролей. Действия панели
+попадают в audit_log автоматически через слушатель services/audit.py.
 """
 from models import db
 import models.core as m
@@ -25,7 +24,7 @@ def list_roles():
             "name": r.name,
             "description": r.description or "",
             "codes": sorted(p.code for p in r.permissions),
-            "users_count": m.User.query.filter_by(role_id=r.id).count(),
+            "users_count": m.User.query.filter(m.User.roles.contains(r)).count(),
         })
     return out
 
@@ -42,7 +41,7 @@ def delete_role(role_id):
     role = db.session.get(m.Role, role_id)
     if not role or role.name == ADMIN_ROLE_NAME:
         return False
-    if m.User.query.filter_by(role_id=role.id).count():
+    if m.User.query.filter(m.User.roles.contains(role)).count():
         return False
     db.session.delete(role)
     db.session.commit()
@@ -69,29 +68,38 @@ def list_users():
             "id": u.id,
             "username": u.username,
             "full_name": u.full_name,
-            "role_id": u.role_id,
-            "role_name": u.role.name if u.role else "—",
+            "role_ids": [r.id for r in u.roles],
+            "role_name": ", ".join(r.name for r in u.roles) if u.roles else "—",
             "employee_id": u.employee_id,
             "is_active": u.is_active,
         })
     return out
 
 
+def _is_admin(user):
+    return ADMIN_ROLE_NAME in (r.name for r in user.roles)
+
+
 def _active_admins():
-    role = m.Role.query.filter_by(name=ADMIN_ROLE_NAME).first()
-    return m.User.query.filter_by(role_id=role.id, is_active=True).count() if role else 0
+    admin = m.Role.query.filter_by(name=ADMIN_ROLE_NAME).first()
+    if not admin:
+        return 0
+    return m.User.query.filter(
+        m.User.is_active.is_(True), m.User.roles.contains(admin)).count()
 
 
-def set_user_role(user_id, role_id):
-    """Смена роли. False — менять нельзя: это последний активный админ."""
+def set_user_roles(user_id, role_ids):
+    """Назначает список ролей. False — последний активный админ терял бы админство."""
     user = db.session.get(m.User, user_id)
     if not user:
         return True
-    is_admin_now = user.role and user.role.name == ADMIN_ROLE_NAME
-    if is_admin_now and role_id != user.role_id and _active_admins() <= 1:
+    roles = [r for r in (db.session.get(m.Role, rid) for rid in role_ids) if r]
+    if _is_admin(user) and ADMIN_ROLE_NAME not in (r.name for r in roles) \
+            and _active_admins() <= 1:
         return False
-    role = db.session.get(m.Role, role_id) if role_id else None
-    user.role_id = role.id if role else None
+    user.roles = roles
+    # синхронизация основной роли (старое поле users.role_id)
+    user.role_id = roles[0].id if roles else None
     db.session.commit()
     return True
 
@@ -101,8 +109,7 @@ def set_user_active(user_id, active):
     user = db.session.get(m.User, user_id)
     if not user:
         return True
-    if (not active and user.role and user.role.name == ADMIN_ROLE_NAME
-            and _active_admins() <= 1):
+    if (not active and _is_admin(user) and _active_admins() <= 1):
         return False
     user.is_active = bool(active)
     db.session.commit()

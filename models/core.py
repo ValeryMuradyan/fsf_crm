@@ -11,6 +11,12 @@ role_permissions = db.Table(
     db.Column("permission_id", db.Integer, db.ForeignKey("permissions.id"), primary_key=True),
 )
 
+user_roles = db.Table(
+    "user_roles",
+    db.Column("user_id", db.Integer, db.ForeignKey("users.id"), primary_key=True),
+    db.Column("role_id", db.Integer, db.ForeignKey("roles.id"), primary_key=True),
+)
+
 
 class Permission(db.Model):
     __tablename__ = "permissions"
@@ -39,6 +45,8 @@ class User(db.Model):
     employee_id = db.Column(db.Integer, db.ForeignKey("employees.id"))
     is_active = db.Column(db.Boolean, default=True)
     role = db.relationship("Role")
+    roles = db.relationship("Role", secondary=user_roles, backref="users")
+
     employee = db.relationship("Employee", foreign_keys=[employee_id])
 
 

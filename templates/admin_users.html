@@ -6,7 +6,7 @@
 
 <table>
   <thead>
-    <tr><th>Логин</th><th>ФИО</th><th>Роль</th><th>Статус</th><th>Новый пароль</th></tr>
+    <tr><th>Логин</th><th>ФИО</th><th>Роли</th><th>Статус</th><th>Новый пароль</th></tr>
   </thead>
   <tbody>
     {% for u in users %}
@@ -17,13 +17,11 @@
         {% if u.id == user.id %}
           {{ u.role_name }}
         {% else %}
-        <form method="post" action="{{ url_for('admin.users_role', user_id=u.id) }}">
-          <select name="role_id">
-            <option value="">— без роли —</option>
-            {% for r in roles %}
-            <option value="{{ r.id }}" {{ 'selected' if u.role_id == r.id }}>{{ r.name }}</option>
-            {% endfor %}
-          </select>
+        <form method="post" action="{{ url_for('admin.users_roles', user_id=u.id) }}">
+          {% for r in roles %}
+          <label><input type="checkbox" name="role_ids" value="{{ r.id }}"
+                 {{ 'checked' if r.id in u.role_ids }}> {{ r.name }}</label>
+          {% endfor %}
           <button type="submit">ОК</button>
         </form>
         {% endif %}
