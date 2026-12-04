@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CRM «Учёт фасадных работ» — мокап</title>
+    <style>
+        :root {
+            --bg: #14171d;
+            --panel: #1d222b;
+            --panel2: #232a35;
+            --border: #2c3442;
+            --text: #eef1f6;
+            --muted: #9aa3b2;
+            --accent: #2fbd70;
+            --accent-soft: rgba(47, 189, 112, .16);
+            --ok: #2fbd70;
+            --warn: #e8b341;
+            --danger: #e05252;
+        }
+
+        [data-theme="light"] {
+            --bg: #f3f5f9;
+            --panel: #ffffff;
+            --panel2: #f2f5f9;
+            --border: #e3e8ef;
+            --text: #1d2433;
+            --muted: #67707f;
+            --accent-soft: rgba(47, 189, 112, .12);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0
+        }
+
+        body {
+            font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text)
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none
+        }
+
+        button {
+            font: inherit;
+            cursor: pointer
+        }
+
+        .layout {
+            display: flex
+        }
+
+        .sidebar {
+            width: 240px;
+            flex: 0 0 240px;
+            background: var(--panel);
+            min-height: 100vh;
+            padding: 18px 14px;
+            position: sticky;
+            top: 0
+        }
+
+        .logo {
+            font-size: 16px;
+            font-weight: 700;
+            padding: 4px 10px 18px;
+            display: flex;
+            gap: 10px;
+            align-items: center
+        }
+
+        .logo .mark {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            background: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff
+        }
+
+        .nav small {
+            display: block;
+            padding: 14px 10px 6px;
+            color: var(--muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .06em
+        }
+
+        .nav a {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            padding: 9px 10px;
+            border-radius: 8px;
+            color: var(--muted)
+        }
+
+        .nav a:hover {
+            background: var(--panel2);
+            color: var(--text)
+        }
+
+        .nav a.active {
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-weight: 600
+        }
+
+        .icon {
+            width: 20px;
+            text-align: center;
+            opacity: .9
+        }
+
+        main {
+            flex: 1;
+            min-width: 0;
+            padding: 24px 28px
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 22px
+        }
+
+        .topbar h1 {
+            font-size: 22px;
+            flex: 1
+        }
+
+        .burger {
+            display: none;
+            background: none;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 6px 10px;
+            color: var(--text)
+        }
+
+        .tbtn {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: 8px;
+            padding: 8px 12px
+        }
+
+        .userchip {
+            display: flex;
+            align-items: center;
+            gap: 10px
+        }
+
+        .avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 16px;
+            margin-bottom: 22px
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px 18px
+        }
+
+        .card .label {
+            color: var(--muted);
+            font-size: 12px
+        }
+
+        .card .value {
+            font-size: 24px;
+            font-weight: 700;
+            margin-top: 6px
+        }
+
+        .card .delta {
+            font-size: 12px;
+            color: var(--ok);
+            margin-top: 6px
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px
+        }
+
+        .panel-head {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+            flex-wrap: wrap
+        }
+
+        .panel-head h2 {
+            font-size: 16px;
+            flex: 1
+        }
+
+        .btn {
+            background: var(--accent);
+            border: none;
+            color: #fff;
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-weight: 600
+        }
+
+        .btn.ghost {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-weight: 400
+        }
+
+        .search {
+            background: var(--panel2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: var(--text);
+            min-width: 180px
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse
+        }
+
+        th {
+            color: var(--muted);
+            text-align: left;
+            font-size: 12px;
+            font-weight: 500;
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border)
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid var(--border)
+        }
+
+        tbody tr:hover {
+            background: var(--panel2)
+        }
+
+        .money {
+            font-variant-numeric: tabular-nums;
+            font-weight: 600
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 12px
+        }
+
+        .b-ok {
+            background: var(--accent-soft);
+            color: var(--accent)
+        }
+
+        .b-warn {
+            background: rgba(232, 179, 65, .16);
+            color: var(--warn)
+        }
+
+        .b-danger {
+            background: rgba(224, 82, 82, .16);
+            color: var(--danger)
+        }
+
+        .act {
+            display: flex;
+            gap: 6px
+        }
+
+        .icobtn {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--muted)
+        }
+
+        .icobtn:hover {
+            color: var(--text);
+            border-color: var(--muted)
+        }
+
+        @media(max-width:900px) {
+            .sidebar {
+                position: fixed;
+                z-index: 10;
+                left: -250px;
+                transition: left .2s
+            }
+
+            .sidebar.open {
+                left: 0;
+                box-shadow: 0 0 40px rgba(0, 0, 0, .4)
+            }
+
+            .burger {
+                display: block
+            }
+
+            main {
+                padding: 16px
+            }
+
+            .hidesm {
+                display: none
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="layout">
+        <aside class="sidebar" id="sb">
+            <div class="logo"><span class="mark">Ф</span>Учёт фасадных работ</div>
+            <nav class="nav">
+                <small>Основное</small>
+                <a href="#" class="active"><span class="icon">▦</span> Обзор</a>
+                <a href="#"><span class="icon">⌂</span> Объекты</a>
+                <small>Учёт</small>
+                <a href="#"><span class="icon">✓</span> Работы</a>
+                <a href="#"><span class="icon">↓</span> Приход</a>
+                <a href="#"><span class="icon">↑</span> Расход</a>
+                <small>Персонал</small>
+                <a href="#"><span class="icon">₽</span> Выплаты</a>
+                <a href="#"><span class="icon">≡</span> Зарплаты</a>
+                <small>Ещё</small>
+                <a href="#"><span class="icon">▤</span> Отчёты</a>
+                <a href="#"><span class="icon">☰</span> Справочники</a>
+                <a href="#"><span class="icon">⚙</span> Админ-панель</a>
+            </nav>
+        </aside>
+
+        <main>
+            <div class="topbar">
+                <button class="burger" id="burger">☰</button>
+                <h1>Обзор</h1>
+                <button class="tbtn" id="theme">☀</button>
+                <div class="userchip"><span>Валерий</span>
+                    <span class="avatar">В</span>
+                </div>
+            </div>
+
+            <section class="cards">
+                <div class="card">
+                    <div class="label">Доход за декабрь</div>
+                    <div class="value">1 240 000 ₽</div>
+                    <div class="delta">+12% к ноябрю</div>
+                </div>
+                <div class="card">
+                    <div class="label">Расход за декабрь</div>
+                    <div class="value">863 500 ₽</div>
+                    <div class="delta" style="color:var(--danger)">+8% к ноябрю</div>
+                </div>
+                <div class="card">
+                    <div class="label">Выполнено работ</div>
+                    <div class="value">4 820 м²</div>
+                    <div class="delta">из плана 6 000 м²</div>
+                </div>
+                <div class="card">
+                    <div class="label">Ожидает оплаты по КС</div>
+                    <div class="value">540 000 ₽</div>
+                    <div class="delta" style="color:var(--warn)">2 акта не оплачены</div>
+                </div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>Журнал работ</h2>
+                    <input class="search" placeholder="Поиск по объекту или бригаде">
+                    <button class="btn ghost">Фильтр</button>
+                    <button class="btn">+ Добавить работу</button>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Дата</th>
+                            <th>Объект</th>
+                            <th>Вид работы</th>
+                            <th>Объём</th>
+                            <th>Сумма</th>
+                            <th>Бригада</th>
+                            <th>Статус</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>03.12</td>
+                            <td>ЖК «Северный», корп. 2</td>
+                            <td>Монтаж кронштейнов</td>
+                            <td>320 м²</td>
+                            <td class="money">48 000 ₽</td>
+                            <td>Бригада №1</td>
+                            <td><span class="badge b-ok">Подтверждено</span></td>
+                            <td>
+                                <div class="act"><button class="icobtn">✎</button>
+                                    <button class="icobtn">✕</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>03.12</td>
+                            <td>БЦ «Меридиан»</td>
+                            <td>Установка направляющих</td>
+                            <td>140 м²</td>
+                            <td class="money">21 000 ₽</td>
+                            <td>Бригада №2</td>
+                            <td><span class="badge b-warn">Внесено</span></td>
+                            <td>
+                                <div class="act"><button class="icobtn">✎</button>
+                                    <button class="icobtn">✕</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>02.12</td>
+                            <td>ЖК «Северный», корп. 2</td>
+                            <td>Облицовка композитом</td>
+                            <td>85 м²</td>
+                            <td class="money">34 000 ₽</td>
+                            <td>Бригада №1</td>
+                            <td><span class="badge b-ok">Подтверждено</span></td>
+                            <td>
+                                <div class="act"><button class="icobtn">✎</button>
+                                    <button class="icobtn">✕</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>02.12</td>
+                            <td>Коттедж, ул. Полевая</td>
+                            <td>Монтаж подсистемы</td>
+                            <td>60 м²</td>
+                            <td class="money">9 000 ₽</td>
+                            <td>Бригада №3</td>
+                            <td><span class="badge b-danger">Отклонено</span></td>
+                            <td>
+                                <div class="act"><button class="icobtn">✎</button>
+                                    <button class="icobtn">✕</button>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>01.12</td>
+                            <td>БЦ «Меридиан»</td>
+                            <td>Герметизация швов</td>
+                            <td>200 пог. м</td>
+                            <td class="money">16 000 ₽</td>
+                            <td>Бригада №2</td>
+                            <td><span class="badge b-ok">Подтверждено</span></td>
+                            <td>
+                                <div class="act"><button class="icobtn">✎</button>
+                                    <button class="icobtn">✕</button>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+        </main>
+    </div>
+    <script>
+        const root = document.documentElement, tb = document.getElementById('theme');
+        tb.onclick = () => {
+            const t = root.dataset.theme === 'dark' ? 'light' : 'dark';
+            root.dataset.theme = t; localStorage.setItem('mock-theme', t);
+            tb.textContent = t === 'dark' ? '☀' : '🌙'
+        };
+        if (localStorage.getItem('mock-theme')) root.dataset.theme = localStorage.getItem('mock-theme');
+        const bg = document.getElementById('burger'), sb = document.getElementById('sb');
+        bg.onclick = () => sb.classList.toggle('open');
+    </script>
+</body>
+
+</html>
