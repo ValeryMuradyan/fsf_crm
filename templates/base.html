@@ -1,40 +1,81 @@
-<!doctype html>
-<html lang="ru">
+<!DOCTYPE html>
+<html lang="ru" data-theme="{{ user.theme if user else 'dark' }}">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Учёт фасадных работ</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}CRM «Учёт фасадных работ»{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  {% if user %}
-  <nav>
-    <div class="brand">Учёт фасадных работ</div>
-    <div class="links">
-      <a href="{{ url_for('main.overview') }}">Обзор</a>
+<div class="layout">
+  <aside class="sidebar" id="sb">
+    <div class="logo"><span class="mark">Ф</span>Учёт фасадных работ</div>
+    <nav class="nav">
+      <small>Основное</small>
+      <a href="{{ url_for('main.overview') }}"
+         class="{{ 'active' if request.endpoint == 'main.overview' }}">
+         <span class="icon">▦</span> Обзор</a>
       {% if user.role == 'admin' %}
-        <a href="{{ url_for('main.works') }}">Работы</a>
-        <a href="{{ url_for('main.incomes') }}">Приход</a>
-        <a href="{{ url_for('main.expenses') }}">Расход</a>
-        <a href="{{ url_for('main.payments') }}">Выплаты</a>
-        <a href="{{ url_for('main.payroll') }}">Зарплаты</a>
-        <a href="{{ url_for('main.reports_view') }}">Отчёты</a>
-        <a href="{{ url_for('main.catalogs') }}">Справочники</a>
+      <a href="{{ url_for('main.works') }}"
+         class="{{ 'active' if request.endpoint == 'main.works' }}">
+         <span class="icon">✓</span> Работы</a>
+      <a href="{{ url_for('main.incomes') }}"
+         class="{{ 'active' if request.endpoint == 'main.incomes' }}">
+         <span class="icon">↓</span> Приход</a>
+      <a href="{{ url_for('main.expenses') }}"
+         class="{{ 'active' if request.endpoint == 'main.expenses' }}">
+         <span class="icon">↑</span> Расход</a>
+      <small>Персонал</small>
+      <a href="{{ url_for('main.payments') }}"
+         class="{{ 'active' if request.endpoint == 'main.payments' }}">
+         <span class="icon">₽</span> Выплаты</a>
+      <a href="{{ url_for('main.payroll') }}"
+         class="{{ 'active' if request.endpoint == 'main.payroll' }}">
+         <span class="icon">≡</span> Зарплаты</a>
+      <small>Ещё</small>
+      <a href="{{ url_for('main.reports_view') }}"
+         class="{{ 'active' if request.endpoint == 'main.reports_view' }}">
+         <span class="icon">▤</span> Отчёты</a>
+      <a href="{{ url_for('main.catalogs') }}"
+         class="{{ 'active' if request.endpoint == 'main.catalogs' }}">
+         <span class="icon">☰</span> Справочники</a>
+      <small>Админ</small>
+      <a href="{{ url_for('admin.permissions') }}"
+         class="{{ 'active' if request.endpoint and request.endpoint.startswith('admin.') }}">
+         <span class="icon">⚙</span> Админ-панель</a>
       {% else %}
-        <a href="{{ url_for('main.cabinet') }}">Мой кабинет</a>
+      <small>Личное</small>
+      <a href="{{ url_for('main.cabinet') }}"
+         class="{{ 'active' if request.endpoint == 'main.cabinet' }}">
+         <span class="icon">◉</span> Мой кабинет</a>
       {% endif %}
-    </div>
-    <div class="who">
-      <span>{{ user.full_name }}</span>
-      <a class="btn small" href="{{ url_for('main.logout') }}">Выйти</a>
-    </div>
-  </nav>
-  {% endif %}
+    </nav>
+  </aside>
+
   <main>
+    <div class="topbar">
+      <button class="burger" id="burger" type="button">☰</button>
+      <span class="spacer"></span>
+      <form method="post" action="{{ url_for('main.theme_toggle') }}" class="inline">
+        <button type="submit" title="Переключить тему">{{ '☀' if user.theme == 'light' else '🌙' }}</button>
+      </form>
+      <span class="userchip hidesm"><span>{{ user.full_name }}</span>
+        <span class="avatar">{{ user.full_name[:1] }}</span></span>
+      <a class="tbtn" href="{{ url_for('main.logout') }}">Выйти</a>
+    </div>
+
     {% with messages = get_flashed_messages(with_categories=true) %}
-      {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
+      {% for cat, msg in messages %}
+        <div class="flash flash-{{ 'ok' if cat == 'ok' else 'error' }}">{{ msg }}</div>
+      {% endfor %}
     {% endwith %}
+
     {% block content %}{% endblock %}
   </main>
+</div>
+<script>
+const sb = document.getElementById('sb');
+document.getElementById('burger').onclick = () => sb.classList.toggle('open');
+</script>
 </body>
 </html>
